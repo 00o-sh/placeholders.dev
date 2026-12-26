@@ -1,5 +1,6 @@
 // Heavily based on https://github.com/cloudfour/simple-svg-placeholder/tree/main
 // License: MIT
+import { escapeXml } from './utils';
 
 export type Options = {
 	width?: number;
@@ -12,6 +13,8 @@ export type Options = {
 	lineHeight?: number;
 	bgColor?: string;
 	textColor?: string;
+	darkBgColor?: string;
+	darkTextColor?: string;
 	dataUri?: boolean;
 	charset?: string;
 	textWrap?: boolean;
@@ -30,12 +33,28 @@ export function simpleSvgPlaceholder({
 	dy = fontSize * 0.35,
 	bgColor = '#ddd',
 	textColor = 'rgba(0,0,0,0.5)',
+	darkBgColor,
+	darkTextColor,
 	dataUri = true,
-	charset = 'utf8',
+	charset = 'UTF-8', // eslint-disable-line unicorn/text-encoding-identifier-case
 	textWrap = false,
 	padding = '0.5em',
 }: Options = {}) {
-	let content = '';
+	const safeText = escapeXml(text);
+	let content;
+
+	let style = '';
+
+	if (darkBgColor || darkTextColor) {
+		style = `<style>
+      @media (prefers-color-scheme: dark) {
+        ${darkBgColor ? `rect { fill: ${darkBgColor}; }` : ''}
+        ${darkTextColor && !textWrap ? `text { fill: ${darkTextColor}; }` : ''}
+        ${darkTextColor && textWrap ? `div { color: ${darkTextColor} !important; }` : ''}
+      }
+      </style>`;
+	}
+
 	if (textWrap) {
 		content = `<foreignObject width="${width}" height="${height}">
 		<div xmlns="http://www.w3.org/1999/xhtml" style="
@@ -52,27 +71,27 @@ export function simpleSvgPlaceholder({
 			padding: ${padding};
 			text-align: center;
 			width: 100%;
-		">${text}</div>
+		">${safeText}</div>
 	  </foreignObject>`;
 	} else {
-		content = `<text fill="${textColor}" font-family="${fontFamily}" font-size="${fontSize}" dy="${dy}" font-weight="${fontWeight}" x="50%" y="50%" text-anchor="middle">${text}</text>`;
+		content = `<text fill="${textColor}" font-family="${fontFamily}" font-size="${fontSize}" dy="${dy}" font-weight="${fontWeight}" x="50%" y="50%" text-anchor="middle">${safeText}</text>`;
 	}
 
 	const str = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+	${style}
 	<rect fill="${bgColor}" width="${width}" height="${height}"/>
 	${content}
 	</svg>`;
 
 	// Thanks to: filamentgroup/directory-encoder
 	const cleaned = str
-		.replace(/[\t\n\r]/gim, '') // Strip newlines and tabs
-		.replace(/\s\s+/g, ' ') // Condense multiple spaces
-		.replace(/'/gim, '\\i'); // Normalize quotes
+		.replaceAll(/[\t\n\r]/g, '') // Strip newlines and tabs
+		.replaceAll(/\s{2,}/g, ' '); // Condense multiple spaces
 
 	if (dataUri) {
 		const encoded = encodeURIComponent(cleaned)
-			.replace(/\(/g, '%28') // Encode brackets
-			.replace(/\)/g, '%29');
+			.replaceAll('(', '%28') // Encode brackets
+			.replaceAll(')', '%29');
 
 		return `data:image/svg+xml;charset=${charset},${encoded}`;
 	}
