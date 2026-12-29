@@ -1,4 +1,4 @@
-import { cloudflareTest } from '@cloudflare/vitest-pool-workers';
+import { cloudflareTest } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 
 
@@ -11,6 +11,8 @@ export default defineConfig({
 		}),
 	],
 	test: {
+		// Snapshots are stored under the full title of each test.
+		taskTitleValueFormatTruncate: 0,
 		deps: {
 			optimizer: {
 				ssr: {
